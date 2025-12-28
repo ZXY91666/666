@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>☞Y☜参数生成工具</title>
+    <style>
+        * {margin: 0;padding: 0;box-sizing: border-box;font-family: 'Consolas', 'Microsoft YaHei', monospace;}
+        .loading-screen {
+            position: fixed;top:0;left:0;width:100vw;height:100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            display: flex;flex-direction: column;justify-content: center;align-items: center;
+            z-index: 999999;transition: opacity 0.5s ease;
+        }
+        .loading-screen.hide {opacity:0;pointer-events:none;}
+        .loading-circle {
+            width: 180px;height: 180px;position: relative;
+            margin-bottom: 35px;
+        }
+        .loading-circle svg {
+            width: 100%;height: 100%;
+            filter: drop-shadow(0 0 20px rgba(0, 255, 255, 0.6));
+        }
+        .y-path {
+            fill: none;
+            stroke: url(#yGradient);
+            stroke-width: 8;
+            stroke-linecap: round;
+            stroke-dasharray: 200;
+            stroke-dashoffset: 200;
+            animation: drawY 2s ease-in-out infinite;
+        }
+        @keyframes drawY {
+            0% {
+                stroke-dashoffset: 200;
+                opacity: 0;
+            }
+            50% {
+                stroke-dashoffset: 0;
+                opacity: 1;
+            }
+            100% {
+                stroke-dashoffset: -200;
+                opacity: 0;
+            }
+        }
+        .loading-circle::before {
+            content: '';position: absolute;top:-8px;left:-8px;right:-8px;bottom:-8px;
+            border-radius: 50%;background: linear-gradient(45deg, #00ffff, #ff00ff, #ffff00);
+            z-index: -1;filter: blur(20px);opacity: 0.7;
+            animation: glow 3s ease-in-out infinite alternate;
+        }
+        @keyframes glow {
+            0% {filter: blur(20px) brightness(1);}
+            100% {filter: blur(25px) brightness(1.3);}
+        }
+        .loading-text {
+            font-size: 28px;font-weight: 900;color: #fff;margin-bottom: 15px;
+            text-shadow: 0 0 15px rgba(0,255,255,0.7);
+            letter-spacing: 3px;
+        }
+        .loading-subtext {
+            font-size: 18px;color: rgba(255,255,255,0.8);
+            max-width: 600px;text-align: center;line-height: 1.6;
+            padding: 0 20px;
+        }
+        .loading-subtext span {
+            color: #00ffff;font-weight: bold;
+        }
+        body {
+            background-image: url('https://loliapi.com/acg/');
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-attachment: fixed;
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;justify-content: center;align-items: flex-start;
+            overflow-x: hidden;
+            position: relative;
+            padding-top: 100px;
+        }
+        .top-tips {
+            position: fixed;top:0;left:0;width:100vw;height:70px;
+            display:flex;justify-content:center;align-items:center;
+            z-index: 99999;font-size:22px;font-weight:900;color:#fff;
+            backdrop-filter: blur(5px);background: rgba(0,0,0,0.4);
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        .top-tips span {
+            color: #fff;text-shadow: 0 0 10px rgba(255,255,255,0.8);
+            padding:0 10px;
+        }
+        .particle-bg {position: fixed;top:0;left:0;width:100vw;height:100vh;z-index: 0;pointer-events: none;}
+        .container {
+            width: 100%;max-width: 900px;border-radius: 35px;padding: 45px 35px;
+            backdrop-filter: blur(0px);background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);position: relative;z-index: 1;
+            margin-bottom: 50px;opacity:0;transform:translateY(30px);
+            transition: all 0.8s ease 0.5s;
+        }
+        .container.show {
+            opacity:1;transform:translateY(0);
+        }
+        .container::before {
+            content: '';position: absolute;top: 0;left: 0;right: 0;bottom: 0;
+            border-radius: 35px;z-index: -1;
+            box-shadow: 0 0 80px rgba(0,0,0,0.2), inset 0 0 20px rgba(255,255,255,0.05);
+        }
+        .title {
+            text-align: center;font-size: 38px;font-weight: 900;margin-bottom: 45px;
+            color: #fff;text-shadow: 0 0 20px rgba(255,255,255,0.5);
+            letter-spacing: 3px;position: relative;
+        }
+        .title::after {content: '☞Y☜定制丨上行放行1000-5000丨下行三项1000-8000丨关仅上行生效';display: block;font-size: 16px;margin-top: 8px;opacity: 0.8;color: #ddd;}
+        .tab-group {display:flex;justify-content:center;gap:20px;margin-bottom:40px;}
+        .tab-btn {
+            padding:20px 50px;border-radius:20px;border:none;font-size:22px;font-weight:900;
+            backdrop-filter: blur(5px);background: rgba(0,0,0,0.3);color:#fff;cursor:pointer;transition:all 0.3s;
+            border:1px solid rgba(255,255,255,0.2);
+        }
+        .tab-btn.active {
+            backdrop-filter: blur(5px);background: rgba(255,255,255,0.2);color:#000;
+            box-shadow:0 0 30px rgba(255,255,255,0.3);
+        }
+        .tab-content {display:none;}
+        .tab-content.active {display:block;animation: tabShow 0.5s ease;}
+        @keyframes tabShow {0% {opacity:0;transform:translateY(20px);}100% {opacity:1;transform:translateY(0);}}
+        .top-btn-group {display: flex;justify-content: center;align-items: center;margin-bottom: 30px;gap:15px;flex-wrap: wrap;}
+        .skin-btn-group {display: flex;gap:10px;}
+        .skin-btn {width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;transition:all 0.3s;
+            backdrop-filter: blur(3px);background: rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);}
+        .skin-btn.active {transform: scale(1.2);box-shadow:0 0 15px rgba(255,255,255,0.5);}
+        .ai-btn-group {display: grid;grid-template-columns:1fr 1fr 1fr;gap:25px;margin-bottom: 40px;}
+        .ai-btn {
+            padding:28px 0;border:none;border-radius:25px;font-size:22px;font-weight:900;color:#fff;cursor:pointer;
+            transition:all 0.4s;position:relative;overflow:hidden;letter-spacing:2px;
+            backdrop-filter: blur(5px);background: rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.2);
+        }
+        .ai-btn::after {content:'';position:absolute;top:0;left:-100%;width:50%;height:100%;background:rgba(255,255,255,0.15);transform:skewX(-30deg);transition:left 0.6s;}
+        .ai-btn:hover::after {left:150%;}
+        .ai-btn:hover {transform:translateY(-8px) scale(1.05);box-shadow:0 15px 40px rgba(0,0,0,0.2);}
+        .switch-group {display: flex;justify-content: center;gap:20px;margin-bottom:40px;flex-wrap: wrap;}
+        .scene-group, .level-group {display: flex;gap:15px;flex-wrap: wrap;}
+        .scene-btn, .level-btn {
+            padding:18px 40px;border:1px solid rgba(255,255,255,0.3);border-radius:20px;background:transparent;
+            font-size:19px;font-weight:bold;color:#fff;cursor:pointer;transition:all 0.3s;
+            backdrop-filter: blur(3px);
+        }
+        .scene-btn.active, .level-btn.active {background:rgba(255,255,255,0.2);color:#000;box-shadow:0 0 20px rgba(255,255,255,0.3), inset 0 0 10px rgba(255,255,255,0.1);}
+        .param-box {width:100%;margin-bottom:40px;}
+        .param-title {text-align:center;font-size:30px;font-weight:900;margin-bottom:25px;color:#fff;}
+        .param-table {width:100%;border-collapse:collapse;}
+        .param-table th {padding:15px;background:rgba(255,255,255,0.1);color:#fff;font-size:18px;font-weight:bold;border:1px solid rgba(255,255,255,0.1);}
+        .param-table td {padding:12px;text-align:center;color:#fff;font-size:17px;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.2);}
+        .param-table td:nth-child(1) {width:60%;text-align:left;padding-left:20px;color:#ddd;}
+        .param-table td:nth-child(2) {width:20%;color:#fff;text-shadow:0 0 5px rgba(255,255,255,0.5);}
+        .param-table td:nth-child(3) {width:20%;color:#ddd;text-shadow:0 0 5px rgba(255,255,255,0.3);}
+        .core-btn-group {display: grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:15px;margin-bottom:30px;}
+        .core-btn {
+            padding:20px 0;border:none;border-radius:20px;font-size:18px;font-weight:bold;color:#fff;cursor:pointer;
+            transition:all 0.3s;
+            backdrop-filter: blur(5px);background: rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.2);
+        }
+        .core-btn:hover {transform:scale(1.03);box-shadow:0 0 25px rgba(255,255,255,0.2);}
+        .status {
+            text-align:center;padding:20px;border-radius:20px;font-size:20px;font-weight:bold;
+            backdrop-filter: blur(5px);background: rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.2);color:#fff;
+            transition:all 0.3s;box-shadow:0 0 20px rgba(0,0,0,0.1);
+            margin-top:20px;
+        }
+        .status-success {border-color:rgba(0,255,0,0.5);color:rgba(0,255,0,0.8);text-shadow:0 0 10px rgba(0,255,0,0.5);}
+        .status-error {border-color:rgba(255,51,51,0.5);color:rgba(255,51,51,0.8);text-shadow:0 0 10px rgba(255,51,51,0.5);}
+        .status-info {border-color:rgba(0,255,255,0.5);color:rgba(0,255,255,0.8);text-shadow:0 0 10px rgba(0,255,255,0.5);}
+        .loading-modal {
+            position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:99999;
+            display:flex;justify-content:center;align-items:center;opacity:0;pointer-events:none;
+            transition:opacity 0.3s ease-out;backdrop-filter: blur(8px);background: rgba(0,0,0,0.4);
+        }
+        .loading-modal.show {opacity:1;pointer-events:auto;}
+        .loading-box {
+            width:90%;max-width:520px;border-radius:24px;padding:40px 30px;
+            backdrop-filter: blur(5px);background: rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.3);
+            box-shadow:0 0 60px rgba(0,0,0,0.2);text-align:center;
+        }
+        .loading-title {font-size:30px;color:#fff;margin-bottom:15px;text-shadow:0 0 12px rgba(255,255,255,0.5);}
+        .loading-desc {font-size:16px;color:#ddd;margin-bottom:30px;}
+        .progress-bar {
+            width:100%;height:12px;background:rgba(0,0,0,0.3);border-radius:6px;overflow:hidden;margin-bottom:20px;
+            border:1px solid rgba(255,255,255,0.2);
+        }
+        .progress-fill {
+            height:100%;background:rgba(255,255,255,0.5);border-radius:5px;
+            width:0%;transition:width 2.8s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .loading-percent {font-size:24px;color:#fff;font-weight:700;text-shadow:0 0 8px rgba(255,255,255,0.5);}
+        .modal {position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9997;display:none;justify-content:center;align-items:center;backdrop-filter:blur(8px);background: rgba(0,0,0,0.4);}
+        .modal.show {display:flex;}
+        .modal-box {width:90%;max-width:700px;border-radius:30px;padding:35px;
+            backdrop-filter: blur(5px);background: rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.3);
+            box-shadow:0 0 40px rgba(0,0,0,0.2);}
+        .modal-title {font-size:26px;color:#fff;text-align:center;margin-bottom:25px;font-weight:bold;text-shadow:0 0 10px rgba(255,255,255,0.3);}
+        .history-list {max-height:400px;overflow-y:auto;padding-right:5px;margin-bottom:25px;}
+        .history-item {padding:15px;border-bottom:1px solid rgba(255,255,255,0.1);color:#ddd;cursor:pointer;transition:all 0.2s;}
+        .history-item:hover {background:rgba(255,255,255,0.05);color:#fff;}
+        .custom-param-list {display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:25px;}
+        .custom-input {width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.2);color:#fff;outline:none;font-size:16px;backdrop-filter: blur(3px);}
+        .custom-input:read-only {background:rgba(0,0,0,0.1);color:#999;border-color:rgba(255,255,255,0.1);}
+        .modal-btn-group {display:flex;justify-content:center;gap:20px;}
+        .modal-btn {padding:12px 30px;border-radius:10px;border:none;font-size:18px;font-weight:bold;cursor:pointer;transition:all 0.3s;backdrop-filter: blur(3px);}
+        .modal-confirm {background:rgba(0,255,0,0.2);color:#fff;border:1px solid rgba(0,255,0,0.3);}
+        .modal-cancel {background:rgba(255,51,51,0.2);color:#fff;border:1px solid rgba(255,51,51,0.3);}
+        .modal-btn:hover {transform:scale(1.05);box-shadow:0 0 15px rgba(255,255,255,0.2);}
+        .tool-box {width:100%;padding:20px;border-radius:20px;border:1px solid rgba(255,255,255,0.2);margin-bottom:30px;backdrop-filter: blur(5px);background: rgba(0,0,0,0.3);}
+        .tool-title {font-size:26px;color:#fff;text-align:center;margin-bottom:25px;font-weight:bold;text-shadow:0 0 10px rgba(255,255,255,0.3);}
+        .tool-text {color:#ddd;font-size:18px;line-height:2.2;text-align:left;}
+        .tool-text b {color:#fff;font-weight:900;}
+        @media (max-width:768px) {
+            .ai-btn-group {grid-template-columns:1fr;}
+            .core-btn-group {grid-template-columns:1fr 1fr;}
+            .switch-group {flex-direction:column;}
+            .scene-btn, .level-btn {padding:15px 25px;font-size:17px;}
+            .title {font-size:28px;}
+            .param-table th {font-size:16px;padding:10px;}
+            .param-table td {font-size:15px;padding:8px;}
+            .tab-btn {padding:15px 30px;font-size:18px;}
+            .top-tips {font-size:18px;height:60px;}
+            body {padding-top:80px;}
+            .loading-circle {width:150px;height:150px;}
+            .loading-text {font-size:24px;}
+            .loading-subtext {font-size:16px;}
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-circle">
+            <svg class="y-svg" viewBox="0 0 100 100">
+                <defs>
+                    <linearGradient id="yGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#00ffff" />
+                        <stop offset="50%" stop-color="#ff00ff" />
+                        <stop offset="100%" stop-color="#ffff00" />
+                    </linearGradient>
+                </defs>
+                <path class="y-path" d="M 30,30 L 50,50 L 70,30 M 50,50 L 50,70" />
+            </svg>
+        </div>
+        <div class="loading-text">☞Y☜参数生成工具</div>
+        <div class="loading-subtext">全网最强弱网参数生成 | 智能AI分析 | 一键复制 | <span>YNB技术团队荣誉出品</span></div>
+    </div>
+    <div class="top-tips">☞Y☜参数生成工具 | <span>☞Y☜NB</span></div>
+    <canvas class="particle-bg" id="particleCanvas"></canvas>
+    <div class="container" id="mainContainer">
+        <h1 class="title">☞Y☜参数生成工具</h1>
+        <div class="tab-group">
+            <button class="tab-btn active" onclick="switchTab('param')">参数生成页</button>
+            <button class="tab-btn" onclick="switchTab('tool')">工具说明页</button>
+        </div>
+        <div class="tab-content active" id="paramTab">
+            <div class="top-btn-group">
+                <div class="skin-btn-group">
+                    <button class="skin-btn skin-pink active" onclick="changeSkin('pink')"></button>
+                    <button class="skin-btn skin-blue" onclick="changeSkin('blue')"></button>
+                    <button class="skin-btn skin-gold" onclick="changeSkin('gold')"></button>
+                </div>
+            </div>
+            <div class="ai-btn-group">
+                <button class="ai-btn btn-deepseek" onclick="generateParams('deepseek')">DeepSeek 生成</button>
+                <button class="ai-btn btn-doubao" onclick="generateParams('doubao')">豆包 生成</button>
+                <button class="ai-btn btn-qianwen" onclick="generateParams('qianwen')">千问 生成</button>
+            </div>
+            <div class="switch-group">
+                <div class="scene-group">
+                    <button class="scene-btn active" onclick="switchScene('pick')">拾取装备</button>
+                    <button class="scene-btn" onclick="switchScene('attack')">对战攻击</button>
+                </div>
+                <div class="level-group">
+                    <button class="level-btn active" onclick="switchLevel('low')">低强度</button>
+                    <button class="level-btn" onclick="switchLevel('mid')">中强度</button>
+                    <button class="level-btn" onclick="switchLevel('high')">高强度</button>
+                </div>
+            </div>
+            <div class="param-box">
+                <h2 class="param-title">☞Y☜ 弱网参数【开/关】</h2>
+                <table class="param-table">
+                    <thead>
+                        <tr>
+                            <th>参数名称</th>
+                            <th>开 · 生效参数</th>
+                            <th>关 · 恢复参数</th>
+                        </tr>
+                    </thead>
+                    <tbody id="paramsTbody">
+                        <tr><td>上行延迟</td><td>--</td><td>0</td></tr>
+                        <tr><td>上行延迟抖动</td><td>--</td><td>0</td></tr>
+                        <tr><td>上行宽带</td><td>--</td><td>0</td></tr>
+                        <tr><td>上行随机丢包</td><td>--</td><td>0</td></tr>
+                        <tr><td>上行连续丢包(放行)</td><td>--</td><td>0</td></tr>
+                        <tr><td>上行连续丢包(丢包)</td><td>--</td><td>0</td></tr>
+                        <tr><td>下行延迟</td><td>--</td><td>0</td></tr>
+                        <tr><td>下行延迟抖动</td><td>--</td><td>0</td></tr>
+                        <tr><td>下行宽带</td><td>--</td><td>0</td></tr>
+                        <tr><td>下行随机丢包</td><td>--</td><td>0</td></tr>
+                        <tr><td>下行连续丢包(放行)</td><td>--</td><td>0</td></tr>
+                        <tr><td>下行连续丢包(丢包)</td><td>--</td><td>0</td></tr>
+                        <tr><td>弱网控制协议</td><td>--</td><td>0</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="core-btn-group">
+                <button class="core-btn btn-copy" onclick="copyAllParams()">一键复制</button>
+                <button class="core-btn btn-clear" onclick="clearAllParams()">清空参数</button>
+                <button class="core-btn btn-custom" onclick="openCustomModal()">自定义参数</button>
+                <button class="core-btn btn-history" onclick="openHistoryModal()">历史记录</button>
+                <button class="core-btn btn-export" onclick="exportToTxt()">导出TXT</button>
+            </div>
+            <div class="status status-info" id="statusText">⚠️ 关参仅上行延/宽带生效丨上行放行1000-5000丨下行三项1000-8000 ☞Y☜</div>
+        </div>
+        <div class="tab-content" id="toolTab">
+            <div class="tool-box">
+                <h3 class="tool-title">☞Y☜ 独家参数工具</h3>
+                <div class="tool-text">
+                    ✔️ 核心规则1：拉回已修复如还有拉回请联系Y<br>
+                    ✔️ 核心规则2：必须先点击AI生成才能使用下面的YNB<br>
+                    ✔️ 核心规则3：如有Bug个联系Y<br>
+                    ✔️ 核心规则4：YY进度条已完美修复✅<br>
+                    ✔️ 核心规则5：自定义页仅开放【上行延迟、上行宽带】修改，其余项只读锁定<br>
+                    ✔️ 核心规则6：以后会持续更新并且修bug✅<br>
+                    ✔️ 使用步骤：点击AI生成 → 切换开关 → 一键复制，极简操作无冗余步骤
+                </div>
+            </div>
+            <div class="status status-info">☞Y☜ 工具说明页 | 点击【参数生成页】返回操作界面</div>
+        </div>
+    </div>
+    <div class="loading-modal" id="loadingModal">
+        <div class="loading-box">
+            <h3 class="loading-title">☞Y☜ AI正在分析中……</h3>
+            <p class="loading-desc">AI正在分析参数请稍后……</p>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="loading-percent" id="loadingPercent">0%</div>
+        </div>
+    </div>
+    <div class="modal" id="historyModal">
+        <div class="modal-box">
+            <h3 class="modal-title">参数历史记录</h3>
+            <div class="history-list" id="historyList"></div>
+            <div class="modal-btn-group">
+                <button class="modal-btn modal-cancel" onclick="closeHistoryModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+    <div class="modal" id="customModal">
+        <div class="modal-box">
+            <h3 class="modal-title">自定义参数【仅可改上行】</h3>
+            <div class="custom-param-list">
+                <input type="number" class="custom-input" placeholder="上行延迟(自定义)" id="customUpDelay" min="1" required>
+                <input type="number" class="custom-input" placeholder="上行宽带(自定义)" id="customUpBand" min="1" required>
+                <input type="number" class="custom-input" placeholder="上行放行(1000-5000)【锁定】" id="customUpOk" readonly>
+                <input type="number" class="custom-input" placeholder="下行宽带(1000-8000)【锁定】" id="customDownBand" readonly>
+            </div>
+            <div class="modal-btn-group">
+                <button class="modal-btn modal-confirm" onclick="saveCustomParams()">保存</button>
+                <button class="modal-btn modal-cancel" onclick="closeCustomModal()">取消</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.addEventListener('load', function() {
+            setTimeout(function() {
+                document.getElementById('loadingScreen').classList.add('hide');
+                document.getElementById('mainContainer').classList.add('show');
+                initParticle();
+            }, 1800);
+        });
+        const AI_PARAM_CONFIG = {
+            low: {
+                deepseek: {pick:{"上行延迟":[150,180],"上行延迟抖动":[20,30],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[8,15],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[8,15],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[100,130],"上行延迟抖动":[10,20],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[5,10],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[8,15],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}},
+                doubao: {pick:{"上行延迟":[170,200],"上行延迟抖动":[25,35],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[10,18],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[10,18],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[90,120],"上行延迟抖动":[8,18],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[6,12],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[10,18],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}},
+                qianwen: {pick:{"上行延迟":[140,170],"上行延迟抖动":[18,28],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[7,13],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[7,13],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[110,140],"上行延迟抖动":[12,22],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[9,16],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[7,13],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}}
+            },
+            mid: {
+                deepseek: {pick:{"上行延迟":[200,250],"上行延迟抖动":[30,40],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[15,20],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[15,20],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[130,160],"上行延迟抖动":[20,30],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[10,15],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[10,15],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}},
+                doubao: {pick:{"上行延迟":[220,270],"上行延迟抖动":[35,45],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[18,23],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[18,23],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[120,150],"上行延迟抖动":[18,28],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[12,17],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[12,17],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}},
+                qianwen: {pick:{"上行延迟":[190,240],"上行延迟抖动":[28,38],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[13,18],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[13,18],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[140,170],"上行延迟抖动":[22,32],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[16,21],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[16,21],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}}
+            },
+            high: {
+                deepseek: {pick:{"上行延迟":[250,300],"上行延迟抖动":[40,50],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[20,25],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[20,25],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[160,200],"上行延迟抖动":[30,40],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[15,20],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[15,20],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}},
+                doubao: {pick:{"上行延迟":[270,320],"上行延迟抖动":[45,55],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[23,28],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[23,28],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[150,190],"上行延迟抖动":[28,38],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[17,22],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[17,22],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}},
+                qianwen: {pick:{"上行延迟":[240,290],"上行延迟抖动":[38,48],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[18,23],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[18,23],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]},attack:{"上行延迟":[170,210],"上行延迟抖动":[32,42],"上行宽带":[1,3],"上行随机丢包":[0,0],"上行连续丢包(放行)":[21,26],"上行连续丢包(丢包)":[0,0],"下行延迟":[0,25],"下行延迟抖动":[0,25],"下行宽带":[1,3],"下行随机丢包":[0,0],"下行连续丢包(放行)":[21,26],"下行连续丢包(丢包)":[0,30],"弱网控制协议":[3,3]}}
+            }
+        };
+        let currentAI = null, currentScene = 'pick', currentLevel = 'low';
+        let currentOpenParams = {}, historyList = [], closeParamsInitAll0 = true;
+        let skinType = 'pink';
+        const el = id => document.getElementById(id);
+        const paramNames = [
+            "上行延迟","上行延迟抖动","上行宽带","上行随机丢包","上行连续丢包(放行)","上行连续丢包(丢包)",
+            "下行延迟","下行延迟抖动","下行宽带","下行随机丢包","下行连续丢包(放行)","下行连续丢包(丢包)","弱网控制协议"
+        ];
+        function checkAIInit(){
+            if(!currentAI || Object.keys(currentOpenParams).length === 0){
+                setStatus('请先点击AI按钮生成参数！');
+                return false;
+            }
+            return true;
+        }
+        function switchTab(tabName){
+            document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(con=>con.classList.remove('active'));
+            document.querySelector(`.tab-btn[onclick="switchTab('${tabName}')"]`).classList.add('active');
+            el(`${tabName}Tab`).classList.add('active');
+        }
+        function initParticle(){
+            const canvas = el('particleCanvas'), ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;canvas.height = window.innerHeight;
+            let particles = [];
+            class Particle {constructor(){this.x=Math.random()*canvas.width;this.y=Math.random()*canvas.height;this.size=Math.random()*3+1;this.speedX=Math.random()*2-1;this.speedY=Math.random()*2-1;this.color=skinType==='pink'?'rgba(255,255,255,0.8)':skinType==='blue'?'rgba(255,255,255,0.8)':'rgba(255,255,255,0.8)';}update(){this.x+=this.speedX;this.y+=this.speedY;if(this.size>0.2)this.size-=0.01;}draw(){ctx.fillStyle=this.color;ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();}}
+            function createParticles(){for(let i=0;i<100;i++)particles.push(new Particle());}
+            function animate(){ctx.clearRect(0,0,canvas.width,canvas.height);for(let i=0;i<particles.length;i++){particles[i].update();particles[i].draw();if(particles[i].size<=0.2){particles.splice(i,1);i--;}}requestAnimationFrame(animate);}
+            createParticles();animate();
+            window.addEventListener('resize',()=>{canvas.width=window.innerWidth;canvas.height=window.innerHeight;});
+        }
+        function changeSkin(skin){
+            skinType = skin;
+            document.querySelectorAll('.skin-btn').forEach(btn=>btn.classList.remove('active'));
+            document.querySelector(`.skin-${skin}`).classList.add('active');
+            initParticle();
+        }
+        function switchLevel(level){
+            if(!checkAIInit()) return;
+            currentLevel = level;
+            document.querySelectorAll('.level-btn').forEach(btn=>btn.classList.remove('active'));
+            event.target.classList.add('active');generateParams(currentAI);
+        }
+        function switchScene(scene){
+            if(!checkAIInit()) return;
+            currentScene = scene;
+            document.querySelectorAll('.scene-btn').forEach(btn=>btn.classList.remove('active'));
+            event.target.classList.add('active');generateParams(currentAI);
+        }
+        function setStatus(text, type='info'){
+            const status = el('statusText');
+            status.className = `status status-${type}`;status.innerText = text;
+        }
+        let loadingTimer = null;
+        function openLoading() {
+            const modal = el('loadingModal'), fill = el('progressFill'), percent = el('loadingPercent');
+            modal.classList.add('show');
+            fill.style.width = '0%';
+            percent.textContent = '0%';
+            if (loadingTimer) clearInterval(loadingTimer);
+            let progress = 0;
+            loadingTimer = setInterval(() => {
+                progress += 1;
+                if (progress > 100) progress = 100;
+                fill.style.width = `${progress}%`;
+                percent.textContent = `${progress}%`;
+                if (progress === 100) clearInterval(loadingTimer);
+            }, 28);
+        }
+        function closeLoading() {
+            clearInterval(loadingTimer);
+            el('loadingModal').classList.remove('show');
+        }
+        function getRandomInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+        function getUpOkRandom(){return getRandomInt(1000,5000);}
+        function getDownRandom(){return getRandomInt(1000,8000);}
+        function getDownLossRandom(){return getRandomInt(0,30);}
+        function renderParams(openParams){
+            const tbody = el('paramsTbody');
+            paramNames.forEach((name, index) => {
+                const tr = tbody.children[index];
+                tr.cells[1].innerText = openParams[name] || '--';
+                tr.cells[2].innerText = closeParamsInitAll0 ? 0 : 
+                    (name === "上行延迟" ? getRandomInt(1,50) : 
+                     (name === "上行宽带" ? getRandomInt(120,185) : 0));
+            });
+            closeParamsInitAll0 = false;
+        }
+        function generateParams(aiType){
+            openLoading();currentAI = aiType;
+            setTimeout(()=>{
+                const config = AI_PARAM_CONFIG[currentLevel][aiType][currentScene];
+                const openParams = {};
+                for(const [key,[min,max]] of Object.entries(config)) {
+                    if(key === "上行连续丢包(放行)") openParams[key] = getUpOkRandom();
+                    else if(key === "下行连续丢包(丢包)") openParams[key] = getDownLossRandom();
+                    else if(["下行宽带","下行连续丢包(放行)"].includes(key)) openParams[key] = getDownRandom();
+                    else openParams[key] = getRandomInt(min,max);
+                }
+                currentOpenParams = openParams;
+                renderParams(openParams);
+                const aiName = aiType==='deepseek'?'DeepSeek':aiType==='doubao'?'豆包':'千问';
+                setStatus(`生成成功！Y祝你稳定奔放｜${aiName}-${currentScene}-${currentLevel}｜下行丢包0-30✅`, 'success');
+                closeLoading();
+            },3000);
+        }
+        function copyAllParams(){
+            if(!checkAIInit()) return;
+            let copyText = "【☞Y☜ 开·生效参数】\n";
+            for(let key in currentOpenParams) copyText += `${key}：${currentOpenParams[key]}\n`;
+            copyText += "\n【☞Y☜ 关·恢复参数】\n";
+            paramNames.forEach(name=>{
+                copyText += `${name}：${el('paramsTbody').children[paramNames.indexOf(name)].cells[2].innerText}\n`;
+            });
+            navigator.clipboard.writeText(copyText).then(()=>setStatus('参数已复制到剪贴板｜生成成功！Y祝你稳定奔放', 'success')).catch(()=>{
+                const textarea = document.createElement('textarea');textarea.value=copyText;document.body.appendChild(textarea);textarea.select();document.execCommand('copy');document.body.removeChild(textarea);
+                setStatus('参数复制成功（兼容模式）｜生成成功！Y祝你稳定奔放', 'success');
+            });
+        }
+        function clearAllParams(){
+            if(!checkAIInit()) return;
+            currentOpenParams = {};closeParamsInitAll0 = true;
+            paramNames.forEach((name, index) => {
+                const tr = el('paramsTbody').children[index];
+                tr.cells[1].innerText = '--';tr.cells[2].innerText = 0;
+            });
+            setStatus('已清空参数｜关参恢复初始全0', 'error');
+        }
+        function openHistoryModal(){
+            if(!checkAIInit()) return;
+            el('historyModal').classList.add('show');renderHistory();
+        }
+        function closeHistoryModal(){el('historyModal').classList.remove('show');}
+        function renderHistory(){
+            const list = el('historyList');list.innerHTML = '';
+            if(historyList.length===0) list.innerHTML = '<div class="history-item">暂无历史记录</div>';
+            else historyList.forEach((item,idx)=>list.innerHTML+=`<div class="history-item" onclick="loadHistory(${idx})">${item.title}</div>`);
+        }
+        function loadHistory(idx){
+            const item = historyList[idx];
+            currentOpenParams = item.open;
+            renderParams(currentOpenParams);
+            closeHistoryModal();setStatus('已加载历史参数', 'success');
+        }
+        function openCustomModal(){
+            if(!checkAIInit()) return;
+            el('customModal').classList.add('show');
+            el('customUpOk').value = getUpOkRandom();
+            el('customDownBand').value = getDownRandom();
+        }
+        function closeCustomModal(){el('customModal').classList.remove('show');}
+        function saveCustomParams(){
+            const upDelay = el('customUpDelay').value, upBand = el('customUpBand').value;
+            if(!upDelay||!upBand) return setStatus('请填写上行延迟/宽带', 'error');
+            currentOpenParams = {
+                "上行延迟":upDelay,"上行延迟抖动":20,"上行宽带":upBand,"上行随机丢包":0,"上行连续丢包(放行)":getUpOkRandom(),
+                "下行延迟":20,"下行延迟抖动":20,"下行宽带":getDownRandom(),"下行随机丢包":0,
+                "下行连续丢包(放行)":getDownRandom(),"下行连续丢包(丢包)":getDownLossRandom(),"弱网控制协议":3
+            };
+            renderParams(currentOpenParams);
+            closeCustomModal();setStatus('自定义参数已保存｜仅修改上行项', 'success');
+        }
+        function exportToTxt(){
+            if(!checkAIInit()) return;
+            let txtContent = "【☞Y☜ 弱网参数配置文件】\n";
+            txtContent += "生成时间：" + new Date().toLocaleString() + "\n";
+            txtContent += "AI类型：" + currentAI + "\n";
+            txtContent += "场景：" + currentScene + "\n";
+            txtContent += "强度：" + currentLevel + "\n";
+            txtContent += "================================\n\n";
+            
+            txtContent += "【☞Y☜ 开·生效参数】\n";
+            for(let key in currentOpenParams) {
+                txtContent += `${key}：${currentOpenParams[key]}\n`;
+            }
+            
+            txtContent += "\n【☞Y☜ 关·恢复参数】\n";
+            paramNames.forEach(name=>{
+                const closeValue = el('paramsTbody').children[paramNames.indexOf(name)].cells[2].innerText;
+                txtContent += `${name}：${closeValue}\n`;
+            });
+            
+            txtContent += "\n================================\n";
+            txtContent += "备注：上行放行1000-5000｜下行三项1000-8000\n";
+            txtContent += "Y祝你稳定奔放｜YNB技术团队\n";
+            
+            const blob = new Blob([txtContent], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Y参数_${currentAI}_${currentScene}_${currentLevel}_${Date.now()}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            setStatus('参数已导出为TXT文件｜生成成功！Y祝你稳定奔放', 'success');
+        }
+    </script>
+</body>
+</html>
